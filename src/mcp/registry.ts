@@ -46,6 +46,7 @@ export class Registry {
 
     // Register workspace tools
     this.registerTool(workspaceTools.executeCommand, this.handlerRegistry.handleExecuteCommand.bind(this.handlerRegistry));
+    this.registerTool(workspaceTools.switchLanguage, this.handlerRegistry.handleSwitchLanguage.bind(this.handlerRegistry));
   }
 
   private registerTool(tool: Tool, handler: Handler): void {

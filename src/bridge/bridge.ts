@@ -4,6 +4,7 @@ import { MCPSDKServer } from '../mcp/sdk-server';
 import { Registry } from '../mcp/registry';
 import { HandlerRegistry } from '../mcp/handlers';
 import { Config as LSPConfig } from '../lsp/types';
+import { normalizeLanguage, resolveLspKey } from '../language';
 import * as winston from 'winston';
 
 export class Bridge {
@@ -23,9 +24,25 @@ export class Bridge {
     };
 
     this.lspClient = new LSPClient(lspConfig, logger);
-    const handlerRegistry = new HandlerRegistry(this.lspClient);
+    const handlerRegistry = new HandlerRegistry(this.lspClient, (language) => this.switchLanguage(language));
     const registry = new Registry(handlerRegistry);
     this.mcpServer = new MCPSDKServer(registry, logger);
+  }
+
+  async switchLanguage(language: string): Promise<Record<string, unknown>> {
+    const lspKey = resolveLspKey(language, this.config.lspServers);
+    if (lspKey !== this.config.lspKey) {
+      const lspCommand = this.config.lspServers[lspKey]!;
+      await this.lspClient.restart(lspCommand, this.config.workspacePath);
+      this.config.lspKey = lspKey;
+      this.config.lspCommand = lspCommand;
+    }
+    return {
+      language: normalizeLanguage(lspKey) ?? lspKey,
+      lspKey: this.config.lspKey,
+      lspCommand: this.config.lspCommand,
+      workspace: this.config.workspacePath,
+    };
   }
 
   async start(): Promise<void> {
@@ -33,7 +50,7 @@ export class Bridge {
     this.logger.debug('🚀 Starting MCP-LSP Bridge Server...');
     this.logger.debug(`LSP Command: ${this.config.lspCommand}`);
     this.logger.debug(`Workspace: ${this.config.workspacePath}`);
-    this.logger.debug('Available LSP tools: goto_definition, find_references, goto_implementation, goto_type_definition, document_symbols, workspace_symbols, hover, completion, signature_help, rename, code_action, format_document, goto_declaration, document_highlight, code_lens, folding_range, selection_range, semantic_tokens, inlay_hints, document_link, format_range, execute_command');
+    this.logger.debug('Available LSP tools: goto_definition, find_references, goto_implementation, goto_type_definition, document_symbols, workspace_symbols, hover, completion, signature_help, rename, code_action, format_document, goto_declaration, document_highlight, code_lens, folding_range, selection_range, semantic_tokens, inlay_hints, document_link, format_range, execute_command, switch_language');
 
     // Set up graceful shutdown
     this.setupShutdownHandler();

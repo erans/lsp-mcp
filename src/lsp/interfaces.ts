@@ -2,6 +2,7 @@
 export interface Client {
   start(lspCommand: string, workspacePath: string): Promise<void>;
   stop(): Promise<void>;
+  restart(lspCommand: string, workspacePath: string): Promise<void>;
   
   // Navigation methods
   getDefinition(filePath: string, line: number, character: number): Promise<any[]>;

@@ -331,5 +331,17 @@ export const workspaceTools = {
       },
       required: ['command']
     }
+  } as Tool,
+
+  switchLanguage: {
+    name: 'lsp_switch_language',
+    description: 'Switch the active language server to another language configured in lsp-servers.yaml (e.g. python, typescript, go, rust, cpp). Use this when you need semantic LSP tools for files in a different language than the currently active server',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        language: { type: 'string', description: 'Language name or configured LSP key, e.g. python, typescript, go, rust, cpp' }
+      },
+      required: ['language']
+    }
   } as Tool
 };

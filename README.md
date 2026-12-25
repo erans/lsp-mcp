@@ -136,8 +136,9 @@ The bridge provides 22 LSP-powered tools organized by category:
 - `lsp_selection_range` - Smart text selection
 - `lsp_document_link` - Extract document links
 
-### 🌐 Workspace Tools (1)
+### 🌐 Workspace Tools (2)
 - `lsp_execute_command` - Execute LSP commands
+- `lsp_switch_language` - Switch the active language server to another configured language (for polyglot repos)
 
 ## 🔧 Development
 
@@ -391,7 +392,7 @@ Without workspace configuration, many LSP features will not work correctly.
 | Option | Description | Example |
 |--------|-------------|---------|
 | `--config <path>` | **Required** - Path to YAML config file | `--config lsp-servers.yaml` |
-| `--lsp <key>` | **Required** - LSP server key from config | `--lsp typescript` |
+| `--lsp <key>` | LSP server key from config, or `auto` (or omit) to detect the language from the workspace | `--lsp typescript` |
 | `--workspace <path>` | **Critical** - Workspace directory for LSP | `--workspace "/path/to/project"` |
 | `--verbose` | Enable verbose logging | `--verbose` |
 

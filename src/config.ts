@@ -1,12 +1,15 @@
 import * as fs from 'fs/promises';
 import * as yaml from 'js-yaml';
+import { detectLanguages, resolveLspKey } from './language';
 
 export interface LspServerConfig {
   [key: string]: string;
 }
 
 export interface AppConfig {
+  lspKey: string;
   lspCommand: string;
+  lspServers: LspServerConfig;
   workspacePath: string;
   verbose: boolean;
   timeout: number;
@@ -14,15 +17,20 @@ export interface AppConfig {
 
 export async function createConfig(configFilePath: string, lspKey: string, workspacePath: string, verbose: boolean): Promise<AppConfig> {
   const lspServers = await loadLspConfig(configFilePath);
-  const lspCommand = lspServers[lspKey];
-  
+  const key = lspKey && lspKey !== 'auto'
+    ? resolveLspKey(lspKey, lspServers)
+    : await detectLspKey(lspServers, workspacePath);
+  const lspCommand = lspServers[key];
+
   if (!lspCommand) {
     const availableKeys = Object.keys(lspServers).join(', ');
-    throw new Error(`LSP server key '${lspKey}' not found in config. Available keys: ${availableKeys}`);
+    throw new Error(`LSP server key '${key}' not found in config. Available keys: ${availableKeys}`);
   }
 
   const config: AppConfig = {
+    lspKey: key,
     lspCommand,
+    lspServers,
     workspacePath,
     verbose,
     timeout: 30000, // 30 seconds in milliseconds
@@ -30,6 +38,28 @@ export async function createConfig(configFilePath: string, lspKey: string, works
 
   await validateConfig(config);
   return config;
+}
+
+async function detectLspKey(lspServers: LspServerConfig, workspacePath: string): Promise<string> {
+  const workspace = workspacePath || process.cwd();
+  const availableKeys = Object.keys(lspServers).join(', ');
+  const usable = (await detectLanguages(workspace)).filter((language) => {
+    try {
+      resolveLspKey(language, lspServers);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  if (usable.length === 0) {
+    throw new Error(`Could not detect a language for workspace '${workspace}'. Pass --lsp <key>. Available keys: ${availableKeys}`);
+  }
+  if (usable.length > 1) {
+    throw new Error(`Multiple languages detected in workspace '${workspace}': ${usable.join(', ')}. Pass --lsp <key>. Available keys: ${availableKeys}`);
+  }
+
+  return resolveLspKey(usable[0]!, lspServers);
 }
 
 export async function loadLspConfig(configFilePath: string): Promise<LspServerConfig> {

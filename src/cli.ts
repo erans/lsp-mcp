@@ -15,14 +15,16 @@ async function main() {
 
   program
     .requiredOption('--config <path>', 'Path to YAML configuration file containing LSP server definitions')
-    .requiredOption('--lsp <key>', 'LSP server key from configuration file')
+    .option('--lsp <key>', 'LSP server key from configuration file, or "auto" / omitted to detect the language from the workspace')
     .option('--workspace <path>', 'Workspace path for LSP server', '.')
     .option('--verbose', 'Enable verbose logging of LSP requests and responses', false)
     .parse();
 
   const options = program.opts();
 
-  // Note: requiredOption will handle validation of --config and --lsp arguments
+  // Note: requiredOption will handle validation of --config
+
+  const lspKey: string = options.lsp ?? '';
 
   // Setup logging - CRITICAL: Only log errors to stderr to avoid interfering with JSON-RPC
   const logger = winston.createLogger({
@@ -45,7 +47,7 @@ async function main() {
   }
 
   try {
-    const config = await createConfig(options.config, options.lsp, options.workspace, options.verbose);
+    const config = await createConfig(options.config, lspKey, options.workspace, options.verbose);
     const bridge = new Bridge(config, logger);
     await bridge.start();
   } catch (error) {

@@ -1,8 +1,10 @@
 import { Client } from '../lsp/interfaces';
 import { extractPositionArgs, extractRangeArgs, extractFormattingOptions, extractIntArg, marshalResponse } from './common';
 
+export type LanguageSwitcher = (language: string) => Promise<Record<string, unknown>>;
+
 export class HandlerRegistry {
-  constructor(private lspClient: Client) {}
+  constructor(private lspClient: Client, private switchLanguage?: LanguageSwitcher) {}
 
   // Navigation handlers
   async handleGotoDefinition(args: Record<string, any>): Promise<string> {
@@ -192,6 +194,18 @@ export class HandlerRegistry {
     }
     const commandArgs = args.arguments || [];
     const result = await this.lspClient.executeCommand(command, commandArgs);
+    return marshalResponse(result);
+  }
+
+  async handleSwitchLanguage(args: Record<string, any>): Promise<string> {
+    const language = args.language;
+    if (!language || typeof language !== 'string') {
+      throw new Error('language is required and must be a string');
+    }
+    if (!this.switchLanguage) {
+      throw new Error('Language switching is not available');
+    }
+    const result = await this.switchLanguage(language);
     return marshalResponse(result);
   }
 }
