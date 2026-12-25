@@ -13,6 +13,7 @@ export class LSPClient implements Client {
   private config: Config;
   private logger: winston.Logger;
   private initializationPromise?: Promise<void>;
+  private switching?: Promise<void>;
 
   constructor(config: Config, logger: winston.Logger) {
     this.config = config;
@@ -60,6 +61,9 @@ export class LSPClient implements Client {
   }
 
   async ensureInitialized(): Promise<void> {
+    if (this.switching) {
+      await this.switching;
+    }
     if (this.initialized) {
       return;
     }
@@ -67,6 +71,26 @@ export class LSPClient implements Client {
       await this.initializationPromise;
     } else {
       throw new Error('LSP client not started');
+    }
+  }
+
+  // Stop the current language server and start another one on this client.
+  async restart(lspCommand: string, workspacePath: string): Promise<void> {
+    const next = (this.switching ?? Promise.resolve()).then(async () => {
+      await this.stop();
+      this.transport = undefined;
+      this.initialized = false;
+      this.requestId = 0;
+      this.initializationPromise = this._start(lspCommand, workspacePath);
+      await this.initializationPromise;
+    });
+    this.switching = next;
+    try {
+      await next;
+    } finally {
+      if (this.switching === next) {
+        this.switching = undefined;
+      }
     }
   }
 
@@ -250,6 +274,9 @@ export class LSPClient implements Client {
   }
 
   private async openDocument(filePath: string): Promise<void> {
+    if (this.switching) {
+      await this.switching;
+    }
     const content = await fs.readFile(filePath, 'utf8');
     const ext = path.extname(filePath).slice(1);
     
@@ -374,6 +401,7 @@ export class LSPClient implements Client {
   }
 
   async getWorkspaceSymbols(query: string): Promise<any[]> {
+    await this.ensureInitialized();
     const params = { query };
     const result = await this.sendRequest('workspace/symbol', params);
     return result || [];
@@ -529,6 +557,7 @@ export class LSPClient implements Client {
 
   // Workspace methods
   async executeCommand(command: string, args: any[]): Promise<any> {
+    await this.ensureInitialized();
     const params = {
       command,
       arguments: args,
